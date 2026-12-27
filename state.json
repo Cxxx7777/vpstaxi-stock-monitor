@@ -1,1 +1,14 @@
-{}
+{
+  "LA 1G": {
+    "in_stock": false,
+    "order_url": null,
+    "price": "$5.00/mo",
+    "stock_text": "Sold out"
+  },
+  "LA 512M": {
+    "in_stock": false,
+    "order_url": null,
+    "price": "$3.00/mo",
+    "stock_text": "Sold out"
+  }
+}
