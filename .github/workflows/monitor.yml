@@ -1,0 +1,67 @@
+name: VPS.Taxi Stock Monitor
+
+on:
+  schedule:
+    # 默认每 5 分钟检查一次（GitHub 公开仓库不限免费额度；若设为私有仓库，建议改为 */30 * * * * 以避免超出每月 2000 分钟免费额度）
+    - cron: "*/5 * * * *"
+  workflow_dispatch:
+    inputs:
+      send_test_email:
+        description: "发送一封测试邮件验证 SMTP 配置"
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: write
+
+concurrency:
+  group: vpstaxi-stock-monitor
+  cancel-in-progress: false
+
+jobs:
+  check-stock:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Send test email (optional)
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.send_test_email }}
+        env:
+          SMTP_HOST: ${{ secrets.SMTP_HOST }}
+          SMTP_PORT: ${{ secrets.SMTP_PORT }}
+          SMTP_USER: ${{ secrets.SMTP_USER }}
+          SMTP_PASS: ${{ secrets.SMTP_PASS }}
+          SMTP_FROM: ${{ secrets.SMTP_FROM }}
+          TO_EMAIL: ${{ vars.TO_EMAIL || 'cwx777777@outlook.com' }}
+        run: python monitor.py --test-email
+
+      - name: Check VPS.Taxi stock and notify
+        if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.send_test_email) }}
+        env:
+          MONITOR_URL: "https://my.vps.taxi/order/main/packages/vps/?group_id=4"
+          TARGET_PLANS: "LA 512M,LA 1G"
+          TO_EMAIL: ${{ vars.TO_EMAIL || 'cwx777777@outlook.com' }}
+          SMTP_HOST: ${{ secrets.SMTP_HOST }}
+          SMTP_PORT: ${{ secrets.SMTP_PORT }}
+          SMTP_USER: ${{ secrets.SMTP_USER }}
+          SMTP_PASS: ${{ secrets.SMTP_PASS }}
+          SMTP_FROM: ${{ secrets.SMTP_FROM }}
+        run: python monitor.py
+
+      - name: Persist stock state if changed
+        if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.send_test_email) }}
+        run: |
+          if ! git diff --quiet state.json; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add state.json
+            git commit -m "chore: update stock state [skip ci]"
+            git push
+          fi
